@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legislative Vote Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0d1b2a;--navy-mid:#1a2e44;--navy-light:#243d57;--gold:#c9a84c;--gold-light:#e8c97a;--yes:#2a9d5c;--yes-bg:#0f3d25;--no:#c0392b;--no-bg:#3d1010;--neg:#e67e22;--neg-bg:#3d2a0a;--blank:#4a5568;--blank-bg:#1e2530;--text:#e8dcc8;--text-dim:#8fa3b8;--border:#2a3f5a;--red:#e05555}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy);color:var(--text);font-family:'Source Sans 3',sans-serif;min-height:100vh;background-image:radial-gradient(ellipse at 20% 0%,rgba(201,168,76,.06) 0%,transparent 50%),radial-gradient(ellipse at 80% 100%,rgba(26,46,68,.8) 0%,transparent 50%)}
+#firebase-screen{max-width:760px;margin:0 auto;padding:48px 24px;display:none}
+.setup-hero{text-align:center;margin-bottom:40px}
+.setup-hero .icon{font-size:52px;margin-bottom:14px;filter:drop-shadow(0 0 24px rgba(201,168,76,.4))}
+.setup-hero h1{font-family:'Playfair Display',serif;font-size:2.2rem;color:var(--gold-light);line-height:1.2}
+.setup-hero p{color:var(--text-dim);margin-top:8px;font-size:.95rem}
+.steps{display:flex;flex-direction:column;gap:16px;margin-bottom:32px}
+.step{background:var(--navy-mid);border:1px solid var(--border);border-radius:8px;padding:20px 22px;display:flex;gap:18px;align-items:flex-start}
+.step-num{background:var(--gold);color:var(--navy);font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.85rem;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.step-body h3{font-size:.95rem;font-weight:600;color:var(--gold-light);margin-bottom:5px}
+.step-body p{font-size:.85rem;color:var(--text-dim);line-height:1.6}
+.step-body a{color:var(--gold);text-decoration:none}
+.step-body a:hover{text-decoration:underline}
+.step-body code{background:var(--navy);border:1px solid var(--border);border-radius:3px;padding:1px 6px;font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--gold-light)}
+.config-box{background:var(--navy-mid);border:1px solid var(--border);border-radius:8px;padding:24px}
+.config-box h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold);margin-bottom:18px;display:flex;align-items:center;gap:10px}
+.config-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+@media(max-width:560px){.config-grid{grid-template-columns:1fr}}
+.config-field label{display:block;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:5px}
+.config-field input{width:100%;background:var(--navy);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.78rem;padding:8px 10px;transition:border-color .2s}
+.config-field input:focus{outline:none;border-color:var(--gold)}
+.error-msg{color:var(--red);font-size:.82rem;margin-bottom:12px;display:none}
+#setup-screen{max-width:860px;margin:0 auto;padding:52px 24px;display:none}
+.crest{text-align:center;margin-bottom:38px}
+.crest-icon{font-size:48px;line-height:1;margin-bottom:12px;filter:drop-shadow(0 0 20px rgba(201,168,76,.4))}
+h1.main{font-family:'Playfair Display',serif;font-size:2.2rem;color:var(--gold-light);text-align:center}
+.subtitle{text-align:center;color:var(--text-dim);font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
+.panel{background:var(--navy-mid);border:1px solid var(--border);border-radius:8px;padding:24px;margin-bottom:16px}
+.panel h2{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold);margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{background:var(--gold);color:var(--navy);font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:20px}
+.party-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.party-tag{display:flex;align-items:center;gap:6px;background:var(--navy);border:1px solid var(--border);border-radius:20px;padding:4px 10px 4px 6px;font-size:.78rem}
+.party-swatch{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.party-tag-del{color:var(--text-dim);cursor:pointer;font-size:.85rem;margin-left:2px}
+.party-tag-del:hover{color:var(--red)}
+.party-add-row{display:flex;gap:7px;align-items:center}
+.party-name-inp{background:var(--navy);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'Source Sans 3',sans-serif;font-size:.83rem;padding:6px 10px;width:160px;transition:border-color .2s}
+.party-name-inp:focus{outline:none;border-color:var(--gold)}
+.color-inp{width:36px;height:30px;padding:2px;border-radius:4px;border:1px solid var(--border);background:var(--navy);cursor:pointer}
+.fill-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.members-setup-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+@media(max-width:600px){.members-setup-grid{grid-template-columns:1fr}}
+.member-setup-row{display:flex;gap:5px;align-items:center;background:var(--navy);border:1px solid var(--border);border-radius:4px;padding:5px 7px;transition:border-color .2s}
+.member-setup-row:focus-within{border-color:var(--gold)}
+.member-idx{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--blank);width:20px;flex-shrink:0}
+.member-name-inp{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Source Sans 3',sans-serif;font-size:.82rem;padding:0}
+.member-name-inp::placeholder{color:var(--blank)}
+.party-select{background:transparent;border:none;outline:none;color:var(--text-dim);font-family:'Source Sans 3',sans-serif;font-size:.75rem;cursor:pointer;max-width:90px;-webkit-appearance:none;appearance:none}
+.party-select option{background:var(--navy-mid)}
+.law-row{display:flex;gap:10px}
+.law-input{flex:1;background:var(--navy);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'Playfair Display',serif;font-size:1rem;padding:10px 13px;transition:border-color .2s}
+.law-input:focus{outline:none;border-color:var(--gold)}
+.law-input::placeholder{color:var(--blank);font-family:'Source Sans 3',sans-serif}
+.btn{font-family:'Source Sans 3',sans-serif;font-size:.84rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:9px 20px;border-radius:4px;border:none;cursor:pointer;transition:all .18s;white-space:nowrap}
+.btn-primary{background:var(--gold);color:var(--navy)}
+.btn-primary:hover{background:var(--gold-light)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text-dim)}
+.btn-outline:hover{border-color:var(--gold);color:var(--gold)}
+.btn-sm{font-size:.74rem;padding:6px 13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#tracker-screen{display:none}
+.main-content{padding-bottom:72px}
+.chamber-header{background:linear-gradient(180deg,var(--navy-mid) 0%,var(--navy) 100%);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:100}
+.header-left{display:flex;align-items:center;gap:14px}
+.chamber-logo{font-size:24px}
+.law-title-display{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.law-meta{font-size:.73rem;color:var(--text-dim);letter-spacing:.09em;text-transform:uppercase}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--yes);display:inline-block;margin-right:5px;animation:pulse 2s infinite}
+.sync-dot.offline{background:var(--red);animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.scoreboard{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.score-pill{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:30px;font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:600;border:1px solid transparent}
+.score-pill.yes{background:var(--yes-bg);color:#4ec97f;border-color:var(--yes)}
+.score-pill.no{background:var(--no-bg);color:#e06c6c;border-color:var(--no)}
+.score-pill.neg{background:var(--neg-bg);color:#e89e5a;border-color:var(--neg)}
+.score-pill.blank{background:var(--blank-bg);color:#8fa3b8;border-color:#3a4a5a}
+.score-dot{width:7px;height:7px;border-radius:50%}
+.score-pill.yes .score-dot{background:#4ec97f}
+.score-pill.no .score-dot{background:#e06c6c}
+.score-pill.neg .score-dot{background:#e89e5a}
+.score-pill.blank .score-dot{background:#4a6070}
+.progress-track{height:5px;background:var(--navy-light);display:flex;overflow:hidden}
+.progress-yes{background:var(--yes);transition:width .4s}
+.progress-no{background:var(--no);transition:width .4s}
+.progress-neg{background:var(--neg);transition:width .4s}
+.progress-blank{background:var(--blank);transition:width .4s}
+.verdict-banner{text-align:center;padding:9px 20px;font-family:'Playfair Display',serif;font-size:.95rem;font-weight:600;letter-spacing:.06em;transition:all .4s}
+.verdict-banner.pass{background:rgba(42,157,92,.16);color:#4ec97f;border-bottom:1px solid var(--yes)}
+.verdict-banner.fail{background:rgba(192,57,43,.16);color:#e06c6c;border-bottom:1px solid var(--no)}
+.verdict-banner.uncertain{background:rgba(201,168,76,.08);color:var(--gold);border-bottom:1px solid var(--border)}
+.party-breakdown{display:flex;gap:0;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--navy);scrollbar-width:none}
+.party-breakdown-item{display:flex;align-items:center;gap:5px;padding:5px 10px;font-size:.73rem;border-right:1px solid var(--border);white-space:nowrap;color:var(--text-dim)}
+.party-breakdown-item:last-child{border-right:none}
+.party-breakdown-swatch{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.party-yes-count{color:#4ec97f;font-family:'JetBrains Mono',monospace;font-weight:600}
+.party-no-count{color:#e06c6c;font-family:'JetBrains Mono',monospace;font-weight:600}
+.tracker-body{max-width:1100px;margin:0 auto;padding:22px}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px}
+.section-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase}
+.filter-bar{display:flex;gap:6px;flex-wrap:wrap}
+.filter-btn{font-size:.72rem;padding:4px 10px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;font-family:'Source Sans 3',sans-serif;letter-spacing:.05em;transition:all .18s}
+.filter-btn:hover,.filter-btn.active{border-color:var(--gold);color:var(--gold)}
+.members-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:9px}
+.member-card{background:var(--navy-mid);border:1px solid var(--border);border-radius:6px;padding:11px;transition:all .18s;position:relative;overflow:hidden}
+.member-card:hover{transform:translateY(-1px)}
+.member-card.voted-yes{border-color:var(--yes);background:var(--yes-bg)}
+.member-card.voted-no{border-color:var(--no);background:var(--no-bg)}
+.member-card.voted-neg{border-color:var(--neg);background:var(--neg-bg)}
+.member-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--party-color,transparent)}
+.member-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:7px}
+.member-number{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text-dim)}
+.party-badge{font-size:.6rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 5px;border-radius:3px;color:#fff}
+.member-name{font-size:.82rem;font-weight:600;color:var(--text);line-height:1.3;margin-bottom:8px}
+.vote-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.vote-btn{padding:4px 2px;border-radius:3px;border:1px solid transparent;font-size:.6rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;transition:all .14s;font-family:'Source Sans 3',sans-serif;text-align:center}
+.vote-btn.yes-btn{background:rgba(42,157,92,.14);border-color:rgba(42,157,92,.28);color:#4ec97f}
+.vote-btn.no-btn{background:rgba(192,57,43,.14);border-color:rgba(192,57,43,.28);color:#e06c6c}
+.vote-btn.neg-btn{background:rgba(230,126,34,.14);border-color:rgba(230,126,34,.28);color:#e89e5a}
+.vote-btn.yes-btn.active{background:var(--yes);color:#fff;border-color:var(--yes)}
+.vote-btn.no-btn.active{background:var(--no);color:#fff;border-color:var(--no)}
+.vote-btn.neg-btn.active{background:var(--neg);color:#fff;border-color:var(--neg)}
+.vote-btn:hover{opacity:.82}
+.quick-tools{margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tools-label{font-size:.73rem;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;margin-right:3px}
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:var(--navy-mid);border-top:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;gap:10px;z-index:100;flex-wrap:wrap}
+.bottom-label{font-size:.71rem;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;flex-shrink:0}
+.law-tabs{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+.law-tab{white-space:nowrap;font-size:.77rem;padding:5px 12px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;font-family:'Source Sans 3',sans-serif;transition:all .18s}
+.law-tab.active{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}
+.law-tab:hover:not(.active){border-color:var(--gold);color:var(--gold)}
+.law-tab-close{margin-left:5px;opacity:.4;font-size:.8rem}
+.law-tab-close:hover{opacity:1}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--navy-mid);border:1px solid var(--gold);border-radius:10px;padding:24px;width:90%;max-width:420px}
+.modal h3{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:13px}
+.modal-row{display:flex;gap:10px;margin-top:13px;justify-content:flex-end}
+#loading-overlay{position:fixed;inset:0;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:18px}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading-overlay p{color:var(--text-dim);font-size:.9rem;letter-spacing:.08em}
+</style>
+</head>
+<body>
+
+<div id="loading-overlay"><div class="spinner"></div><p>Connecting to Firebase…</p></div>
+
+<div id="firebase-screen">
+  <div class="setup-hero">
+    <div class="icon">🔥</div>
+    <h1>Connect to Firebase</h1>
+    <p>One-time setup — takes about 3 minutes. Your data will live in the cloud, shared with anyone you give the link.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-body"><h3>Create a Firebase project</h3><p>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a>, sign in, click <strong>Add project</strong>, give it a name (e.g. <code>vote-tracker</code>), finish the wizard.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-body"><h3>Enable Realtime Database</h3><p>In your project: <strong>Build → Realtime Database → Create database</strong>. Pick any region. When asked about rules, select <strong>Start in test mode</strong>.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-body"><h3>Get your app config</h3><p>Go to <strong>Project Settings</strong> (gear icon) → scroll to <strong>Your apps</strong> → click the <code>&lt;/&gt;</code> Web icon → register the app → copy the config values below.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-body"><h3>Host &amp; share</h3><p>After connecting, host this file on <a href="https://pages.github.com" target="_blank">GitHub Pages</a> or <a href="https://firebase.google.com/docs/hosting" target="_blank">Firebase Hosting</a>. Anyone with the link shares the same live data.</p></div></div>
+  </div>
+  <div class="config-box">
+    <h2>🔑 Paste your Firebase config</h2>
+    <div id="config-error" class="error-msg">⚠ Could not connect. Double-check your config and make sure Realtime Database is enabled.</div>
+    <div class="config-grid">
+      <div class="config-field"><label>apiKey</label><input type="text" id="cfg-apiKey" placeholder="AIzaSy…"></div>
+      <div class="config-field"><label>authDomain</label><input type="text" id="cfg-authDomain" placeholder="your-app.firebaseapp.com"></div>
+      <div class="config-field" style="grid-column:1/-1"><label>databaseURL</label><input type="text" id="cfg-databaseURL" placeholder="https://your-app-default-rtdb.firebaseio.com"></div>
+      <div class="config-field"><label>projectId</label><input type="text" id="cfg-projectId" placeholder="your-app"></div>
+      <div class="config-field"><label>storageBucket</label><input type="text" id="cfg-storageBucket" placeholder="your-app.appspot.com"></div>
+      <div class="config-field"><label>messagingSenderId</label><input type="text" id="cfg-messagingSenderId" placeholder="123456789"></div>
+      <div class="config-field"><label>appId</label><input type="text" id="cfg-appId" placeholder="1:123…"></div>
+    </div>
+    <button class="btn btn-primary" id="connect-btn" onclick="connectFirebase()">Connect & Save →</button>
+    <p style="font-size:.76rem;color:var(--text-dim);margin-top:12px;">💡 Your config is saved in your browser after first connect. To share with others, embed the config directly in the HTML file.</p>
+  </div>
+</div>
+
+<div id="setup-screen">
+  <div class="crest">
+    <div class="crest-icon">⚖️</div>
+    <h1 class="main">Legislative Vote Tracker</h1>
+    <div class="subtitle">Chamber of Representatives</div>
+  </div>
+  <div class="panel">
+    <h2>Parties <span class="badge" id="party-count">0</span></h2>
+    <div class="party-list" id="party-list"></div>
+    <div class="party-add-row">
+      <input type="text" class="party-name-inp" id="party-name-inp" placeholder="Party name…" maxlength="24">
+      <input type="color" class="color-inp" id="party-color-inp" value="#4a90d9">
+      <button class="btn btn-outline btn-sm" onclick="addParty()">+ Add Party</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Chamber Members <span class="badge" id="name-count">0 / 60</span></h2>
+    <div class="fill-controls">
+      <button class="btn btn-outline btn-sm" onclick="loadSampleNames()">Load Sample Names</button>
+      <button class="btn btn-outline btn-sm" onclick="clearNames()">Clear All</button>
+    </div>
+    <div class="members-setup-grid" id="names-grid"></div>
+  </div>
+  <div class="panel">
+    <h2>First Bill / Law Prospect</h2>
+    <div class="law-row">
+      <input type="text" class="law-input" id="first-law-input" placeholder="e.g. Healthcare Reform Act 2026" maxlength="80">
+      <button class="btn btn-primary" id="start-btn" onclick="startTracker()">Begin →</button>
+    </div>
+  </div>
+</div>
+
+<div id="tracker-screen">
+  <div class="main-content">
+    <div class="chamber-header">
+      <div class="header-left">
+        <div class="chamber-logo">⚖️</div>
+        <div>
+          <div class="law-title-display" id="current-law-title">—</div>
+          <div class="law-meta"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Live · syncing</span></div>
+        </div>
+      </div>
+      <div class="scoreboard">
+        <div class="score-pill yes"><div class="score-dot"></div><span id="score-yes">0</span> Yes</div>
+        <div class="score-pill no"><div class="score-dot"></div><span id="score-no">0</span> No</div>
+        <div class="score-pill neg"><div class="score-dot"></div><span id="score-neg">0</span> Neg.</div>
+        <div class="score-pill blank"><div class="score-dot"></div><span id="score-blank">0</span> Pending</div>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-yes" id="prog-yes" style="width:0%"></div>
+      <div class="progress-neg" id="prog-neg" style="width:0%"></div>
+      <div class="progress-no" id="prog-no" style="width:0%"></div>
+      <div class="progress-blank" id="prog-blank" style="width:100%"></div>
+    </div>
+    <div class="verdict-banner uncertain" id="verdict-banner">📋 Awaiting votes — 31 required to pass</div>
+    <div class="party-breakdown" id="party-breakdown"></div>
+    <div class="tracker-body">
+      <div class="section-header">
+        <div class="section-title">Members</div>
+        <div class="filter-bar" id="filter-bar">
+          <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" onclick="setFilter('yes',this)">Yes</button>
+          <button class="filter-btn" onclick="setFilter('no',this)">No</button>
+          <button class="filter-btn" onclick="setFilter('neg',this)">Negotiating</button>
+          <button class="filter-btn" onclick="setFilter('blank',this)">Pending</button>
+        </div>
+      </div>
+      <div class="members-grid" id="members-grid"></div>
+      <div class="quick-tools">
+        <span class="tools-label">Tools</span>
+        <button class="btn btn-outline btn-sm" onclick="resetCurrentLaw()">Reset Votes</button>
+        <button class="btn btn-outline btn-sm" onclick="openNewLawModal()">+ New Bill</button>
+        <button class="btn btn-outline btn-sm" onclick="exportSummary()">Export</button>
+        <button class="btn btn-outline btn-sm" onclick="goToSetup()">← Edit Members</button>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <div class="bottom-label">Bills</div>
+    <div class="law-tabs" id="law-tabs"></div>
+    <button class="btn btn-primary btn-sm" onclick="openNewLawModal()">+ New</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="new-law-modal">
+  <div class="modal">
+    <h3>Add New Bill</h3>
+    <input type="text" class="law-input" id="new-law-input" placeholder="Bill / Law name" maxlength="80" style="width:100%">
+    <div class="modal-row">
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="addNewLaw()">Add →</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import{getDatabase,ref,set,onValue,remove}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+let saved=null;try{saved=JSON.parse(localStorage.getItem('fbConfig'));}catch(e){}
+window._firebase={initializeApp,getDatabase,ref,set,onValue,remove};
+function tryInit(c){try{const app=initializeApp(c);const db=getDatabase(app);window._db=db;document.dispatchEvent(new Event('firebase-ready'));}catch(e){document.dispatchEvent(new Event('firebase-error'));}}
+if(saved&&saved.databaseURL)tryInit(saved);
+else document.dispatchEvent(new Event('firebase-needs-config'));
+window._tryFirebaseInit=tryInit;
+</script>
+
+<script>
+const QUORUM=31;
+let parties=[],members=[],laws={},lawOrder=[],currentLawId=null,activeFilter='all',db=null;
+
+document.addEventListener('firebase-needs-config',()=>{hide('loading-overlay');show('firebase-screen');});
+document.addEventListener('firebase-error',()=>{hide('loading-overlay');show('firebase-screen');document.getElementById('config-error').style.display='block';document.getElementById('connect-btn').disabled=false;document.getElementById('connect-btn').textContent='Connect & Save →';});
+document.addEventListener('firebase-ready',()=>{db=window._db;hide('loading-overlay');loadFB();});
+
+function connectFirebase(){
+  const fs=['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'];
+  const c={};for(const f of fs){const v=document.getElementById('cfg-'+f).value.trim();if(!v){alert('Fill in all fields');return;}c[f]=v;}
+  document.getElementById('connect-btn').textContent='Connecting…';document.getElementById('connect-btn').disabled=true;
+  document.getElementById('config-error').style.display='none';
+  localStorage.setItem('fbConfig',JSON.stringify(c));window._tryFirebaseInit(c);
+}
+
+function loadFB(){
+  const{ref,onValue}=window._firebase;
+  onValue(ref(db,'tracker'),(snap)=>{
+    const d=snap.val()||{};
+    parties=d.parties||[];members=d.members||[];laws=d.laws||{};lawOrder=d.lawOrder||[];currentLawId=d.currentLawId||lawOrder[0]||null;
+    document.getElementById('sync-dot').className='sync-dot';document.getElementById('sync-label').textContent='Live · synced';
+    if(members.length===0){hide('tracker-screen');show('setup-screen');renderPartyList();initNameInputs();}
+    else{hide('setup-screen');show('tracker-screen');renderAll();}
+  },()=>{document.getElementById('sync-dot').className='sync-dot offline';document.getElementById('sync-label').textContent='Offline';});
+}
+
+async function saveAll(){if(!db)return;const{ref,set}=window._firebase;await set(ref(db,'tracker'),{parties,members,laws,lawOrder,currentLawId});}
+async function saveVote(lid,mid,v){if(!db)return;const{ref,set,remove}=window._firebase;const p=`tracker/laws/${lid}/votes/${mid}`;if(v===null)await remove(ref(db,p));else await set(ref(db,p),v);}
+async function saveLaws(){if(!db)return;const{ref,set}=window._firebase;await set(ref(db,'tracker/laws'),laws);await set(ref(db,'tracker/lawOrder'),lawOrder);await set(ref(db,'tracker/currentLawId'),currentLawId);}
+
+function addParty(){
+  const name=document.getElementById('party-name-inp').value.trim();
+  const color=document.getElementById('party-color-inp').value;
+  if(!name)return;if(parties.find(p=>p.name.toLowerCase()===name.toLowerCase()))return;
+  parties.push({id:'p'+Date.now(),name,color});document.getElementById('party-name-inp').value='';
+  renderPartyList();refreshPartySelects();renderPartyFilters();
+}
+function removeParty(id){parties=parties.filter(p=>p.id!==id);members.forEach(m=>{if(m.partyId===id)m.partyId=null;});renderPartyList();refreshPartySelects();renderPartyFilters();}
+function getParty(id){return parties.find(p=>p.id===id);}
+function partyName(id){return getParty(id)?.name||'';}
+
+function renderPartyList(){
+  const list=document.getElementById('party-list');if(!list)return;list.innerHTML='';
+  const cnt=document.getElementById('party-count');if(cnt)cnt.textContent=parties.length;
+  parties.forEach(p=>{const tag=document.createElement('div');tag.className='party-tag';tag.innerHTML=`<div class="party-swatch" style="background:${p.color}"></div><span style="color:var(--text)">${p.name}</span><span class="party-tag-del" onclick="removeParty('${p.id}')">×</span>`;list.appendChild(tag);});
+}
+function refreshPartySelects(){
+  document.querySelectorAll('.party-select').forEach(sel=>{const cur=sel.value;sel.innerHTML=`<option value="">— Party</option>`+parties.map(p=>`<option value="${p.id}"${p.id===cur?' selected':''}>${p.name}</option>`).join('');sel.value=cur;updateDotForRow(sel);});
+}
+function updateDotForRow(sel){const row=sel.closest('.member-setup-row');const dot=row?.querySelector('.party-dot-inline');if(!dot)return;const p=getParty(sel.value);dot.style.background=p?p.color:'transparent';dot.style.border=p?'none':'1px solid #4a5568';}
+
+function initNameInputs(){
+  const grid=document.getElementById('names-grid');if(!grid)return;grid.innerHTML='';
+  for(let i=0;i<60;i++){
+    const m=members[i];const row=document.createElement('div');row.className='member-setup-row';
+    const idx=document.createElement('span');idx.className='member-idx';idx.textContent=String(i+1).padStart(2,'0');
+    const dot=document.createElement('div');dot.className='party-dot-inline';dot.style.cssText='width:8px;height:8px;border-radius:50%;flex-shrink:0;border:1px solid #4a5568;';
+    const ni=document.createElement('input');ni.type='text';ni.className='member-name-inp';ni.placeholder=`Member ${i+1}`;ni.maxLength=40;ni.value=m?.name||'';ni.addEventListener('input',updateNameCount);
+    const ps=document.createElement('select');ps.className='party-select';ps.innerHTML=`<option value="">— Party</option>`+parties.map(p=>`<option value="${p.id}"${m?.partyId===p.id?' selected':''}>${p.name}</option>`).join('');ps.addEventListener('change',()=>updateDotForRow(ps));
+    row.append(idx,dot,ni,ps);grid.appendChild(row);if(m?.partyId)updateDotForRow(ps);
+  }
+  updateNameCount();
+}
+function updateNameCount(){let c=0;document.querySelectorAll('.member-name-inp').forEach(i=>{if(i.value.trim())c++;});const el=document.getElementById('name-count');if(el)el.textContent=`${c} / 60`;}
+function loadSampleNames(){const s=["A. Rivera","B. Johnson","C. Thompson","D. Martinez","E. Wilson","F. Anderson","G. Taylor","H. Moore","I. Jackson","J. White","K. Harris","L. Martin","M. Garcia","N. Davis","O. Rodriguez","P. Lewis","Q. Lee","R. Walker","S. Hall","T. Allen","U. Young","V. Hernandez","W. King","X. Wright","Y. Lopez","Z. Hill","A. Scott","B. Green","C. Adams","D. Baker","E. Gonzalez","F. Nelson","G. Carter","H. Mitchell","I. Perez","J. Roberts","K. Turner","L. Phillips","M. Campbell","N. Parker","O. Evans","P. Edwards","Q. Collins","R. Stewart","S. Sanchez","T. Morris","U. Rogers","V. Reed","W. Cook","X. Morgan","Y. Bell","Z. Murphy","A. Bailey","B. Rivera","C. Cooper","D. Richardson","E. Cox","F. Howard","G. Ward","H. Torres"];document.querySelectorAll('.member-setup-row').forEach((row,i)=>{row.querySelector('.member-name-inp').value=s[i]||'';});updateNameCount();}
+function clearNames(){document.querySelectorAll('.member-name-inp').forEach(i=>i.value='');document.querySelectorAll('.party-select').forEach(s=>{s.value='';updateDotForRow(s);});updateNameCount();}
+
+async function startTracker(){
+  const rows=document.querySelectorAll('.member-setup-row');members=[];
+  rows.forEach((row,i)=>{const name=row.querySelector('.member-name-inp').value.trim()||`Member ${i+1}`;const partyId=row.querySelector('.party-select').value||null;members.push({id:i,name,partyId});});
+  const title=document.getElementById('first-law-input').value.trim();if(!title){document.getElementById('first-law-input').focus();return;}
+  const btn=document.getElementById('start-btn');btn.disabled=true;btn.textContent='Saving…';
+  laws={};lawOrder=[];const id='law_'+Date.now();laws[id]={title,votes:{}};lawOrder.push(id);currentLawId=id;
+  await saveAll();btn.disabled=false;btn.textContent='Begin →';
+}
+function goToSetup(){hide('tracker-screen');show('setup-screen');renderPartyList();initNameInputs();if(lawOrder.length>0)document.getElementById('first-law-input').value=laws[lawOrder[0]]?.title||'';}
+
+function getCurrentLaw(){return laws[currentLawId];}
+async function switchLaw(id){currentLawId=id;const{ref,set}=window._firebase;if(db)await set(ref(db,'tracker/currentLawId'),id);renderAll();}
+async function deleteLaw(id){if(lawOrder.length<=1)return;if(!confirm('Remove this bill?'))return;lawOrder=lawOrder.filter(x=>x!==id);delete laws[id];if(currentLawId===id)currentLawId=lawOrder[0];await saveLaws();}
+async function addNewLaw(){const title=document.getElementById('new-law-input').value.trim();if(!title)return;const id='law_'+Date.now();laws[id]={title,votes:{}};lawOrder.push(id);currentLawId=id;closeModal();await saveLaws();}
+
+async function setVote(mid,vote){
+  const law=getCurrentLaw();if(!law)return;
+  const cur=law.votes?.[mid];const nv=cur===vote?null:vote;
+  if(!laws[currentLawId].votes)laws[currentLawId].votes={};
+  if(nv===null)delete laws[currentLawId].votes[mid];else laws[currentLawId].votes[mid]=nv;
+  renderMemberCard(mid);renderScores();renderPartyBreakdown();renderTabs();
+  await saveVote(currentLawId,mid,nv);
+}
+
+function renderAll(){document.getElementById('current-law-title').textContent=getCurrentLaw()?.title||'—';renderTabs();renderScores();renderPartyFilters();renderPartyBreakdown();renderMembers();}
+function renderTabs(){const c=document.getElementById('law-tabs');c.innerHTML='';lawOrder.forEach(id=>{const law=laws[id];if(!law)return;const tab=document.createElement('button');tab.className='law-tab'+(id===currentLawId?' active':'');tab.innerHTML=`${law.title}${lawOrder.length>1?` <span class="law-tab-close" onclick="deleteLaw('${id}');event.stopPropagation()">×</span>`:''}`;tab.onclick=()=>switchLaw(id);c.appendChild(tab);});}
+function renderScores(){
+  const law=getCurrentLaw();if(!law)return;
+  let yes=0,no=0,neg=0;members.forEach(m=>{const v=law.votes?.[m.id];if(v==='yes')yes++;else if(v==='no')no++;else if(v==='neg')neg++;});
+  const blank=members.length-yes-no-neg;const total=members.length||60;
+  document.getElementById('score-yes').textContent=yes;document.getElementById('score-no').textContent=no;document.getElementById('score-neg').textContent=neg;document.getElementById('score-blank').textContent=blank;
+  document.getElementById('prog-yes').style.width=(yes/total*100)+'%';document.getElementById('prog-no').style.width=(no/total*100)+'%';document.getElementById('prog-neg').style.width=(neg/total*100)+'%';document.getElementById('prog-blank').style.width=(blank/total*100)+'%';
+  document.getElementById('current-law-title').textContent=law.title;
+  const banner=document.getElementById('verdict-banner');
+  if(yes>=QUORUM){banner.className='verdict-banner pass';banner.textContent=`✅ PASSES — ${yes} votes in favor`;}
+  else if(no>total-QUORUM){banner.className='verdict-banner fail';banner.textContent=`❌ FAILS — Cannot reach ${QUORUM} even if all pending vote yes`;}
+  else{const n=QUORUM-yes;banner.className='verdict-banner uncertain';banner.textContent=`📋 Needs ${n} more Yes vote${n!==1?'s':''} · ${blank+neg} pending/negotiating`;}
+}
+function renderPartyBreakdown(){
+  const law=getCurrentLaw();const bar=document.getElementById('party-breakdown');bar.innerHTML='';if(!parties.length)return;
+  parties.forEach(p=>{const pm=members.filter(m=>m.partyId===p.id);if(!pm.length)return;const yes=pm.filter(m=>law?.votes?.[m.id]==='yes').length;const no=pm.filter(m=>law?.votes?.[m.id]==='no').length;const item=document.createElement('div');item.className='party-breakdown-item';item.innerHTML=`<div class="party-breakdown-swatch" style="background:${p.color}"></div><span style="color:var(--text)">${p.name}</span><span class="party-yes-count">${yes}✓</span><span style="color:var(--text-dim)">/</span><span class="party-no-count">${no}✗</span><span style="color:var(--text-dim);font-size:.68rem">(${pm.length})</span>`;bar.appendChild(item);});
+  const ua=members.filter(m=>!m.partyId);if(ua.length){const yes=ua.filter(m=>law?.votes?.[m.id]==='yes').length;const no=ua.filter(m=>law?.votes?.[m.id]==='no').length;const item=document.createElement('div');item.className='party-breakdown-item';item.innerHTML=`<span>Indep.</span><span class="party-yes-count">${yes}✓</span><span style="color:var(--text-dim)">/</span><span class="party-no-count">${no}✗</span><span style="color:var(--text-dim);font-size:.68rem">(${ua.length})</span>`;bar.appendChild(item);}
+}
+function renderPartyFilters(){const bar=document.getElementById('filter-bar');if(!bar)return;bar.querySelectorAll('.party-filter').forEach(b=>b.remove());parties.forEach(p=>{const btn=document.createElement('button');btn.className='filter-btn party-filter';btn.style.borderColor=p.color+'88';btn.dataset.partyId=p.id;btn.innerHTML=`<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${p.color};margin-right:4px;vertical-align:middle"></span>${p.name}`;btn.onclick=()=>setFilter('party:'+p.id,btn);bar.appendChild(btn);});}
+function renderMembers(){const grid=document.getElementById('members-grid');grid.innerHTML='';members.forEach(m=>grid.appendChild(buildMemberCard(m)));applyFilter();}
+function buildMemberCard(m){
+  const law=getCurrentLaw();const vote=law?.votes?.[m.id];const p=getParty(m.partyId);
+  const card=document.createElement('div');card.className='member-card'+(vote?` voted-${vote}`:'');card.id=`card-${m.id}`;
+  if(p)card.style.setProperty('--party-color',p.color);
+  card.innerHTML=`<div class="member-header"><div class="member-number">#${String(m.id+1).padStart(2,'0')}</div>${p?`<div class="party-badge" style="background:${p.color}cc">${p.name}</div>`:''}</div><div class="member-name">${m.name}</div><div class="vote-buttons"><button class="vote-btn yes-btn${vote==='yes'?' active':''}" onclick="setVote(${m.id},'yes');event.stopPropagation()">✓ Yes</button><button class="vote-btn neg-btn${vote==='neg'?' active':''}" onclick="setVote(${m.id},'neg');event.stopPropagation()">~ Neg</button><button class="vote-btn no-btn${vote==='no'?' active':''}" onclick="setVote(${m.id},'no');event.stopPropagation()">✗ No</button></div>`;
+  return card;
+}
+function renderMemberCard(mid){const old=document.getElementById(`card-${mid}`);if(!old)return;old.replaceWith(buildMemberCard(members.find(x=>x.id===mid)));applyFilter();}
+
+function setFilter(f,btn){
+  activeFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>{b.classList.remove('active');b.style.background='';b.style.color='';});
+  btn.classList.add('active');
+  if(f.startsWith('party:')){const p=getParty(f.split(':')[1]);if(p){btn.style.background=p.color;btn.style.color='#fff';btn.style.borderColor=p.color;}}
+  applyFilter();
+}
+function applyFilter(){
+  const law=getCurrentLaw();
+  members.forEach(m=>{const card=document.getElementById(`card-${m.id}`);if(!card)return;const vote=law?.votes?.[m.id]||'blank';let show=false;if(activeFilter==='all')show=true;else if(activeFilter.startsWith('party:'))show=m.partyId===activeFilter.split(':')[1];else show=vote===activeFilter;card.style.display=show?'':'none';});
+}
+
+async function resetCurrentLaw(){const law=getCurrentLaw();if(!law||!confirm(`Reset all votes for "${law.title}"?`))return;laws[currentLawId].votes={};const{ref,remove}=window._firebase;if(db)await remove(ref(db,`tracker/laws/${currentLawId}/votes`));renderAll();}
+function exportSummary(){
+  const law=getCurrentLaw();if(!law)return;
+  let text=`VOTE SUMMARY: ${law.title}\n${'─'.repeat(50)}\n\n`;
+  const g={yes:[],no:[],neg:[],blank:[]};members.forEach(m=>{const v=law.votes?.[m.id]||'blank';const pn=partyName(m.partyId);g[v].push(pn?`${m.name} (${pn})`:m.name);});
+  const labels={yes:'✓ YES',no:'✗ NO',neg:'~ NEGOTIATING',blank:'⬜ PENDING'};Object.entries(g).forEach(([k,names])=>{text+=`${labels[k]} (${names.length})\n`;names.forEach(n=>text+=`  · ${n}\n`);text+='\n';});
+  if(parties.length){text+=`PARTY BREAKDOWN\n${'─'.repeat(30)}\n`;parties.forEach(p=>{const pm=members.filter(m=>m.partyId===p.id);const yes=pm.filter(m=>law.votes?.[m.id]==='yes').length;const no=pm.filter(m=>law.votes?.[m.id]==='no').length;text+=`${p.name}: ${yes} Yes, ${no} No, ${pm.length-yes-no} other\n`;});text+='\n';}
+  const yes=g.yes.length;text+=`─────────────────\nResult: ${yes>=QUORUM?'PASSES ('+yes+' YES)':'FAILS ('+yes+' YES, needs '+QUORUM+')'}\n`;
+  const blob=new Blob([text],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`vote-${law.title.replace(/\s+/g,'-')}.txt`;a.click();
+}
+
+function openNewLawModal(){document.getElementById('new-law-modal').classList.add('open');document.getElementById('new-law-input').value='';setTimeout(()=>document.getElementById('new-law-input').focus(),50);}
+function closeModal(){document.getElementById('new-law-modal').classList.remove('open');}
+document.getElementById('new-law-input').addEventListener('keydown',e=>{if(e.key==='Enter')addNewLaw();});
+document.getElementById('new-law-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.getElementById('party-name-inp').addEventListener('keydown',e=>{if(e.key==='Enter')addParty();});
+function show(id){document.getElementById(id).style.display='';}
+function hide(id){document.getElementById(id).style.display='none';}
+</script>
+</body>
+</html>
